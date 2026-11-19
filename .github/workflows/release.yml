@@ -65,7 +65,7 @@ jobs:
             ' mlops-deploy-xannz/deployment.yaml
       - name: Commit and push
         run: |
-          cd mlops-test-cd
+          cd mlops-deploy-xannz
           git config user.name "github-actions[bot]"
           git config user.email "github-actions@github.com"
           git add deployment.yaml
