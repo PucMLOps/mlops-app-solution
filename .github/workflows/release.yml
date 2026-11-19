@@ -6,7 +6,6 @@ name: release
 env:
   HARBOR_SERVER: mlopslab.ilabt.imec.be:444
   HARBOR_REPO: library
-  IMAGE_NAME: ${{ github.repository }}
 
 on:
   push:
@@ -33,6 +32,8 @@ jobs:
           registry: ${{ env.HARBOR_SERVER }}
           username: ${{ secrets.HARBOR_USER }}
           password: ${{ secrets.HARBOR_PWD }}
+      - name: set image name
+        run: echo "IMAGE_NAME=${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
       - name: Build and push container image to registry
         uses: docker/build-push-action@0565240e2d4ab88bba5387d719585280857ece09 # v5.0.0
         with:
