@@ -47,13 +47,13 @@ jobs:
           client-id: ${{ vars.APP_CLIENT_ID }}
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: mlops-xannz-deploy
+          repositories: mlops-deploy-xannz
       - name: checkout manifest repo
         uses: actions/checkout@v4
         with:
-          repository: ${{ github.repository_owner }}/mlops-xannz-deploy
+          repository: ${{ github.repository_owner }}/mlops-deploy-xannz
           token: ${{ steps.app-token.outputs.token }}
-          path: mlops-xannz-deploy
+          path: mlops-deploy-xannz
       - name: Update deployment image
         uses: mikefarah/yq@master
         with:
@@ -62,7 +62,7 @@ jobs:
               .spec.template.spec.containers[] |=
               select(.name == "mlops").image =
               "'"${{ env.HARBOR_SERVER }}/${{ env.HARBOR_REPO }}/${{ env.IMAGE_NAME }}:${{ github.ref_name }}"'"
-            ' mlops-test-cd/deployment.yaml
+            ' mlops-deploy-xannz/deployment.yaml
       - name: Commit and push
         run: |
           cd mlops-test-cd
