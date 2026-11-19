@@ -1,0 +1,72 @@
+# This workflow will install Python dependencies, run tests and lint with a single version of Python
+# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-python
+
+name: release
+
+env:
+  HARBOR_SERVER: mlopslab.ilabt.imec.be:444
+  HARBOR_REPO: library
+  IMAGE_NAME: ${{ github.repository }}
+
+on:
+  push:
+    tags: [ "v*" ]
+
+jobs:
+  test:
+   uses: ./.github/workflows/python-app.yml
+  release:
+    needs: test
+    runs-on: self-hosted
+    steps:
+      - name: checkout
+        uses: actions/checkout@v4
+      - name: get version
+        id: get-version
+        run: |
+          echo ::set-output name=VERSION::$(echo $GITHUB_REF | cut -d / -f 3)
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f95db51fddba0c2d1ec667646a06c2ce06100226 # v3.0.0
+      - name: Log in to container registry
+        uses: docker/login-action@343f7c4344506bcbf9b4de18042ae17996df046d # v3.0.0
+        with:
+          registry: ${{ env.HARBOR_SERVER }}
+          username: ${{ secrets.HARBOR_USER }}
+          password: ${{ secrets.HARBOR_PWD }}
+      - name: Build and push container image to registry
+        uses: docker/build-push-action@0565240e2d4ab88bba5387d719585280857ece09 # v5.0.0
+        with:
+          push: true
+          tags: ${{ env.HARBOR_SERVER }}/${{ env.HARBOR_REPO }}/${{ env.IMAGE_NAME }}:${{ github.ref_name }}
+          file: ./Dockerfile
+      - name: get token for manifest repo
+        id: app-token
+        uses: actions/create-github-app-token@v3  # pin to a commit SHA
+        with:
+          client-id: ${{ vars.APP_CLIENT_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: mlops-test-cd
+      - name: checkout manifest repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/mlops-xannz-deploy
+          token: ${{ steps.app-token.outputs.token }}
+          path: mlops-xannz-deploy
+      - name: Update deployment image
+        uses: mikefarah/yq@master
+        with:
+          cmd: |
+            yq -i '
+              .spec.template.spec.containers[] |=
+              select(.name == "mlops").image =
+              "'"${{ env.HARBOR_SERVER }}/${{ env.HARBOR_REPO }}/${{ env.IMAGE_NAME }}:${{ github.ref_name }}"'"
+            ' mlops-test-cd/deployment.yaml
+      - name: Commit and push
+        run: |
+          cd mlops-test-cd
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions@github.com"
+          git add deployment.yaml
+          git commit -m "Update image to ${{ github.ref_name }}" || exit 0
+          git push
